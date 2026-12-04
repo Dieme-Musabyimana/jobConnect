@@ -29,6 +29,10 @@ public class DataHandler {
 
     // 1. Updated: Load Subscribers from the Cloud (Google Sheets) with local users.json fallback
     public static List<User> loadSubscribers() {
+        if (Boolean.getBoolean("jobconnect.testMode")) {
+            System.out.println("Test mode: loading subscribers from the local fixture only.");
+            return loadLocalSubscribers();
+        }
         System.out.println("🌐 Fetching live subscribers from Google Sheets...");
         try {
             URL url = new URL(SHEET_API_URL);
@@ -70,7 +74,12 @@ public class DataHandler {
     // 3. Load Job Database supporting both Map<String, JobEntry> and List<JobEntry>
     public static Map<String, JobEntry> loadJobDatabase() {
         Map<String, JobEntry> result = new LinkedHashMap<>();
-        Path targetPath = Files.exists(JOBS_PATH) ? JOBS_PATH : PUBLIC_JOBS_PATH;
+        // Test runs use the deterministic fixture. Normal/live scraper runs use
+        // public/data/jobs.json only; if it was intentionally deleted, start empty
+        // instead of resurrecting stale jobs from the test fixture.
+        Path targetPath = Boolean.getBoolean("jobconnect.testMode")
+                ? JOBS_PATH
+                : PUBLIC_JOBS_PATH;
 
         if (!Files.exists(targetPath)) {
             return result;

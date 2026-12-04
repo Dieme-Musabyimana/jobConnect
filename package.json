@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "test:matching": "node --test src/utils/matching.test.js",
     "lint": "eslint .",
     "preview": "vite preview"
   },

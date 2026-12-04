@@ -40,11 +40,20 @@ public class MatchingEngine {
 
         // 1. Category Score (0.20)
         double cScore = 50.0;
-        String jobCat = (job.category != null) ? job.category.trim().toUpperCase() : "JOB";
+        String jobCat = (job.domainCategory != null && !job.domainCategory.trim().isEmpty())
+                ? job.domainCategory.trim().toUpperCase()
+                : ((job.category != null) ? job.category.trim().toUpperCase() : "JOB");
+        String jobFormat = (job.opportunityType != null && !job.opportunityType.trim().isEmpty())
+                ? job.opportunityType.trim().toUpperCase()
+                : jobCat;
         if (user.preferredCategories != null && !user.preferredCategories.isEmpty()) {
             boolean matchesCategory = false;
             for (String pref : user.preferredCategories) {
-                if (pref != null && (pref.equalsIgnoreCase(jobCat) || pref.equalsIgnoreCase("ALL"))) {
+                if (pref != null && (pref.equalsIgnoreCase("ALL")
+                        || pref.equalsIgnoreCase(jobCat)
+                        || pref.equalsIgnoreCase(jobFormat)
+                        || jobCat.contains(pref.toUpperCase())
+                        || pref.toUpperCase().contains(jobCat))) {
                     matchesCategory = true;
                     break;
                 }
@@ -152,6 +161,44 @@ public class MatchingEngine {
         String eligibleNote = "Note: Independent opportunity index. Verify all stated eligibility criteria and deadlines directly on the official source.";
 
         return new MatchResult(totalScore, eligibleNote, reasons);
+    }
+
+    public static Map<String, List<String>> analyzeSkillsGap(User user, JobEntry job) {
+        List<String> requiredSkills = job != null && job.requiredSkills != null
+                ? job.requiredSkills : Collections.emptyList();
+        List<String> userSkills = user != null && user.skills != null
+                ? user.skills : Collections.emptyList();
+        LinkedHashMap<String, String> uniqueRequired = new LinkedHashMap<>();
+        for (String skill : requiredSkills) {
+            if (skill != null && !skill.trim().isEmpty()) {
+                uniqueRequired.putIfAbsent(skill.trim().toLowerCase(Locale.ROOT), skill.trim());
+            }
+        }
+
+        List<String> matched = new ArrayList<>();
+        List<String> missing = new ArrayList<>();
+        for (Map.Entry<String, String> entry : uniqueRequired.entrySet()) {
+            boolean found = false;
+            String normalizedRequired = entry.getKey();
+            for (String owned : userSkills) {
+                if (owned == null) continue;
+                String normalizedOwned = owned.trim().toLowerCase(Locale.ROOT);
+                if (!normalizedOwned.isEmpty()
+                        && (normalizedRequired.equals(normalizedOwned)
+                        || normalizedRequired.contains(normalizedOwned)
+                        || normalizedOwned.contains(normalizedRequired))) {
+                    found = true;
+                    break;
+                }
+            }
+            (found ? matched : missing).add(entry.getValue());
+        }
+
+        Map<String, List<String>> result = new LinkedHashMap<>();
+        result.put("requiredSkills", new ArrayList<>(uniqueRequired.values()));
+        result.put("matchedSkills", matched);
+        result.put("missingSkills", missing);
+        return result;
     }
 
     private static double calculateEducationScore(String userEdu, String jobEdu) {

@@ -1,0 +1,101 @@
+package scrapers;
+
+import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.BrowserType;
+import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Playwright;
+import models.JobEntry;
+import utils.DataHandler;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+public class LiveJobScraper {
+    private static final String PORTAL_URL = "https://recruitment.mifotra.gov.rw";
+    private static final String JOB_CARD_SELECTOR = "section[aria-labelledby^='advertisement-title-']";
+
+    public static void main(String[] args) {
+        DataHandler.initializeNotificationsFile();
+
+        try (Playwright playwright = Playwright.create()) {
+            Browser browser = playwright.chromium().launch(
+                    new BrowserType.LaunchOptions()
+                            .setHeadless(false)
+                            .setTimeout(60000));
+
+            Page page = browser.newPage();
+            page.navigate(PORTAL_URL,
+                    new Page.NavigateOptions().setTimeout(60000).setWaitUntil(
+                            com.microsoft.playwright.options.WaitUntilState.NETWORKIDLE));
+
+            page.waitForSelector(JOB_CARD_SELECTOR,
+                    new Page.WaitForSelectorOptions().setTimeout(60000));
+
+            Locator cards = page.locator(JOB_CARD_SELECTOR);
+            int totalFound = cards.count();
+            Map<String, JobEntry> database = DataHandler.loadJobDatabase();
+            Set<String> currentTitles = new HashSet<>();
+            List<JobEntry> newlyDiscovered = new ArrayList<>();
+
+            for (int i = 0; i < totalFound; i++) {
+                Locator card = cards.nth(i);
+                String title = card.locator("h3").innerText().trim();
+                currentTitles.add(title);
+
+                if (database.containsKey(title)) continue;
+
+                JobEntry job = new JobEntry(title, "LIVE", "", "");
+                job.id = "mifotra-" + UUID.randomUUID().toString().substring(0, 8);
+                job.organization = "MIFOTRA / Public Service Rwanda";
+                job.category = "JOB";
+                job.opportunityType = "JOB";
+                job.sourceName = "MIFOTRA e-Recruitment";
+                job.applicationUrl = PORTAL_URL;
+                job.location = "Rwanda";
+                job.eligibilitySummary = "Official Rwandan Public Service vacancy. Apply directly through the MIFOTRA e-recruitment portal.";
+                job.createdAt = LocalDateTime.now().toString();
+
+                Locator dateLines = card.locator("p.MuiTypography-body2");
+                if (dateLines.count() > 0) job.postedDate = dateLines.nth(0).innerText();
+                if (dateLines.count() > 1) job.deadline = dateLines.nth(1).innerText();
+
+                database.put(title, job);
+                newlyDiscovered.add(job);
+            }
+
+            for (JobEntry job : database.values()) {
+                if (!currentTitles.contains(job.title) && "LIVE".equals(job.status)) {
+                    job.status = "EXPIRED";
+                    job.expiredAt = LocalDateTime.now().toString();
+                }
+            }
+
+            DataHandler.runCleanup(database);
+            DataHandler.saveJobDatabase(database);
+
+            System.out.println("Jobs found on live portal: " + totalFound);
+            System.out.println("New jobs added: " + newlyDiscovered.size());
+            System.out.println("Notification delivery intentionally skipped in live scrape mode.");
+            System.out.println("Live jobs JSON: " + DataHandler.getNotificationsPath()
+                    .getParent().resolve("jobs.json"));
+
+            System.out.println("Scraping completed. The browser will remain open for inspection.");
+            Thread.sleep(Long.MAX_VALUE);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            System.out.println("Live scraping stopped.");
+        } catch (Exception e) {
+            System.err.println("Live scraping failed: " + e.getMessage());
+            throw e instanceof RuntimeException
+                    ? (RuntimeException) e
+                    : new RuntimeException(e);
+        }
+    }
+
+}

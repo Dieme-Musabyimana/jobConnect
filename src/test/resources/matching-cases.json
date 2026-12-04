@@ -1,0 +1,82 @@
+[
+  {
+    "name": "perfect IT job match",
+    "user": {
+      "preferredCategories": ["IT"],
+      "fieldOfStudy": "Computer Science",
+      "skills": ["React", "JavaScript"],
+      "educationLevel": "Bachelor's Degree",
+      "preferredLocation": "Kigali, Rwanda"
+    },
+    "job": {
+      "category": "JOB",
+      "opportunityType": "JOB",
+      "domainCategory": "IT",
+      "fieldOfStudy": "Computer Science",
+      "requiredSkills": ["React", "JavaScript"],
+      "educationLevel": "Bachelor's Degree",
+      "location": "Kigali, Rwanda"
+    },
+    "expectedScore": 100
+  },
+  {
+    "name": "category, field, skills, education, and location mismatch",
+    "user": {
+      "preferredCategories": ["IT"],
+      "fieldOfStudy": "Computer Science",
+      "skills": ["Python"],
+      "educationLevel": "High School",
+      "preferredLocation": "Kigali"
+    },
+    "job": {
+      "category": "JOB",
+      "opportunityType": "JOB",
+      "domainCategory": "Energy",
+      "fieldOfStudy": "Electrical Engineering",
+      "requiredSkills": ["Java"],
+      "educationLevel": "Bachelor's Degree",
+      "location": "Huye"
+    },
+    "expectedScore": 15
+  },
+  {
+    "name": "open profile and open entry listing",
+    "user": {
+      "preferredCategories": [],
+      "fieldOfStudy": "",
+      "skills": [],
+      "educationLevel": "",
+      "preferredLocation": ""
+    },
+    "job": {
+      "category": "JOB",
+      "opportunityType": "JOB",
+      "domainCategory": "Health",
+      "fieldOfStudy": "",
+      "requiredSkills": [],
+      "educationLevel": "OPEN",
+      "location": ""
+    },
+    "expectedScore": 69.5
+  },
+  {
+    "name": "match through training format with partial skills",
+    "user": {
+      "preferredCategories": ["TRAINING"],
+      "fieldOfStudy": "Electrical Engineering",
+      "skills": ["Solar PV"],
+      "educationLevel": "Advanced Diploma (A1)",
+      "preferredLocation": "Huye"
+    },
+    "job": {
+      "category": "TRAINING",
+      "opportunityType": "TRAINING",
+      "domainCategory": "Energy",
+      "fieldOfStudy": "Electrical Engineering",
+      "requiredSkills": ["Solar PV", "Wiring"],
+      "educationLevel": "TVET Certificate / A2 Level",
+      "location": "Huye"
+    },
+    "expectedScore": 90
+  }
+]

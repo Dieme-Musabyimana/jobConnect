@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { calculateMatch } from './utils/matching';
+import { analyzeSkillsGap, calculateMatch } from './utils/matching';
 import { supabase, isSupabaseConfigured } from './supabase/supabaseClient';
 
 const INITIAL_CATEGORIES = [
@@ -99,30 +99,23 @@ function getLearningLink(skill) {
   }
   if (skill && skill.trim()) {
     return {
-      name: 'Course website search',
-      url: `https://www.coursera.org/search?query=${encodeURIComponent(skill)}`
+      name: 'Recommended course search',
+      url: `https://www.google.com/search?q=${encodeURIComponent(`${skill} free online course`)}`
     };
   }
-  return {
-    name: 'YouTube learning search',
-    url: 'https://www.youtube.com/results?search_query=skills+training+course'
-  };
+  return null;
 }
 
 function analyzeOpportunity(user, job) {
-  const requiredSkills = getOpportunitySkills(job);
-  const userSkills = (user?.skills || []).map(skill => skill.trim().toLowerCase()).filter(Boolean);
-  const matchedSkills = requiredSkills.filter(skill =>
-    userSkills.some(owned => owned === skill.toLowerCase()
-      || owned.includes(skill.toLowerCase())
-      || skill.toLowerCase().includes(owned))
-  );
-  const missingSkills = requiredSkills.filter(skill => !matchedSkills.includes(skill));
+  const gap = analyzeSkillsGap(user, {
+    ...job,
+    requiredSkills: getOpportunitySkills(job)
+  });
   return {
     matchScore: calculateMatch(user, job).score,
-    requiredSkills,
-    matchedSkills,
-    missingSkills
+    requiredSkills: gap.requiredSkills,
+    matchedSkills: gap.matchedSkills,
+    missingSkills: gap.missingSkills
   };
 }
 
@@ -327,7 +320,7 @@ export default function App() {
         organization: 'Irembo Ltd',
         status: 'APPLIED',
         applicationUrl: 'https://irembo.rw/careers/junior-developer',
-        notes: 'Submitted customized CV on Nov 19. Awaiting interview schedule.',
+        notes: 'Application submitted on Nov 19. Awaiting interview schedule.',
         updatedAt: '2026-11-19T10:00:00'
       },
       {
@@ -533,6 +526,7 @@ export default function App() {
 
   const handleRegistrationRoleChange = (accountType) => {
     setAuthAccountType(accountType);
+    setAuthRoleRequested('YOUTH');
     setAuthOrganization('');
     setAuthEmployerName('');
     setAuthEmployerRole('');
@@ -620,7 +614,7 @@ export default function App() {
     recordActivity('COMMUNITY_JOB_POSTED', `A hiring post was added with a ${listing.minimumMatchThreshold}% match threshold.`);
   };
 
-  const saveCohortSchedule = (e) => {
+  const saveCohortSchedule = async (e) => {
     e.preventDefault();
     if (!checkPaidFeature('scheduled cohort and event summaries')) return;
     if (!cohortDraft.cohortName.trim() || !cohortDraft.eventDate) {
@@ -631,6 +625,19 @@ export default function App() {
     const updated = [schedule, ...cohortSchedules];
     setCohortSchedules(updated);
     try { localStorage.setItem('opportunityHub_cohortSchedules', JSON.stringify(updated)); } catch (error) { /* ignore */ }
+    const recipient = await hashContactIdentifier(currentUser.phone || currentUser.email || currentUser.id);
+    setNotifications(prev => [{
+      id: `cohort-${Date.now()}`,
+      timestamp: new Date().toISOString(),
+      channel: cohortDraft.contactChannel,
+      recipient,
+      recipientUserId: currentUser.id,
+      opportunityTitle: cohortDraft.eventName || cohortDraft.cohortName,
+      organization: currentUser.organizationName || currentUser.name,
+      matchScore: 100,
+      status: 'SIMULATED_SUCCESS',
+      messageSnippet: `Simulated ${cohortDraft.contactChannel} cohort summary scheduled for ${cohortDraft.cohortName}.`
+    }, ...prev]);
     setWorkspaceMessage(`A ${schedule.summarySchedule.toLowerCase()} cohort summary is scheduled. Delivery is simulated in this prototype.`);
     recordActivity('COHORT_SUMMARY_SCHEDULED', `A cohort summary was scheduled for ${schedule.cohortName}.`);
   };
@@ -980,7 +987,7 @@ export default function App() {
   // Admin-Only: Run Job Scraper & Notify Matching Subscribers
   const handleRunScraperAndNotify = async () => {
     setIsScraping(true);
-    setScraperStatusMsg('Connecting to public recruitment portals and checking for new listings...');
+    setScraperStatusMsg('Running simulated/sample data scraper; no public portal request is being made...');
 
     setTimeout(async () => {
       const newlyFoundJobs = [
@@ -1065,11 +1072,11 @@ export default function App() {
 
       recordActivity(
         "SCRAPER_RUN_COMPLETED",
-        `Job scraper executed: 3 new listings added. ${dispatched.length} category-matched alerts dispatched to opted-in users.`
+        `Simulated/sample scraper executed: 3 new listings added. ${dispatched.length} category-matched alerts dispatched to opted-in users.`
       );
 
       setIsScraping(false);
-      setScraperStatusMsg(`Scraper complete: 3 opportunities merged, ${dispatched.length} category alerts dispatched.`);
+      setScraperStatusMsg(`Simulated scraper complete: 3 sample opportunities merged, ${dispatched.length} category alerts logged.`);
       setTimeout(() => setScraperStatusMsg(''), 4500);
     }, 1200);
   };
@@ -2209,10 +2216,10 @@ export default function App() {
             <div className="border-b border-slate-200 dark:border-slate-800 pb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
               <div>
                 <h2 className="text-base font-black text-slate-900 dark:text-slate-100">
-                  Admin Dashboard & Opportunity Scraper
+                  Admin Dashboard & Sample Scraper
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Admin-only trigger and testing controls. All normal user alert simulations are removed.
+                  Admin-only testing controls. The React scraper uses clearly labeled sample listings and never contacts a live portal.
                 </p>
               </div>
 
@@ -2241,7 +2248,7 @@ export default function App() {
                   ) : (
                     <>
                       <span>⚡</span>
-                      <span>Run Job Scraper & Notify Matching Subscribers</span>
+                      <span>Run Simulated Scraper & Log Matching Alerts</span>
                     </>
                   )}
                 </button>
@@ -2553,6 +2560,22 @@ export default function App() {
                 <div className="hub-list">{communityJobs.filter(job => job.organization === (currentUser.organizationName || currentUser.name) && job.opportunityType === 'TRAINING').map(job => (
                   <p key={job.id}>{job.title} · {(job.requiredSkills || []).join(', ')}</p>
                 ))}</div>
+                {dashboardAccountType === 'PRIVATE_TUTOR' || dashboardAccountType === 'COURSE_PLATFORM' ? (
+                  <div className="mt-4">
+                    <h3 className="hub-subheading">Skills-gap referral opportunities</h3>
+                    <p className="hub-muted">Use these employer-requested skills to recommend a lesson or course when a learner has a skills gap.</p>
+                    <div className="hub-list">
+                      {[...new Map(jobs.flatMap(job => getOpportunitySkills(job)).map(skill => [skill.toLowerCase(), skill])).values()].slice(0, 8).map(skill => {
+                        const resource = getLearningLink(skill);
+                        return resource ? (
+                          <a key={skill} href={resource.url} target="_blank" rel="noopener noreferrer" className="hub-muted underline">
+                            {skill}: {resource.name}
+                          </a>
+                        ) : <p key={skill}>{skill}</p>;
+                      })}
+                    </div>
+                  </div>
+                ) : null}
               </section>
               <TechnologyRadar
                 isOpen={technologyRadarOpen}

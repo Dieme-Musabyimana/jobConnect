@@ -64,6 +64,14 @@
     <build>
         <plugins>
             <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.5.0</version>
+                <configuration>
+                    <mainClass>scrapers.LiveJobScraper</mainClass>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.11.0</version>
@@ -72,6 +80,20 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.1.2</version>
+                <configuration>
+                    <includes>
+                        <include>**/JobScraper.java</include>
+                        <include>**/*Test.java</include>
+                    </includes>
+                    <environmentVariables>
+                        <SEND_LIVE_SMS>false</SEND_LIVE_SMS>
+                        <SEND_LIVE_EMAIL>false</SEND_LIVE_EMAIL>
+                        <SEND_LIVE_WHATSAPP>false</SEND_LIVE_WHATSAPP>
+                    </environmentVariables>
+                    <systemPropertyVariables>
+                        <jobconnect.testMode>true</jobconnect.testMode>
+                    </systemPropertyVariables>
+                </configuration>
             </plugin>
         </plugins>
     </build>

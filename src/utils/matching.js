@@ -164,3 +164,31 @@ export function calculateMatch(user, job) {
     reasons
   };
 }
+
+export function analyzeSkillsGap(user, job) {
+  const requiredSkills = (job?.requiredSkills || [])
+    .filter(skill => typeof skill === 'string')
+    .map(skill => skill.trim())
+    .filter(Boolean);
+  const uniqueRequired = [...new Map(requiredSkills.map(skill => [skill.toLowerCase(), skill])).values()];
+  const userSkills = (user?.skills || [])
+    .filter(skill => typeof skill === 'string')
+    .map(skill => skill.trim().toLowerCase())
+    .filter(Boolean);
+
+  const matchedSkills = uniqueRequired.filter(required => {
+    const normalizedRequired = required.toLowerCase();
+    return userSkills.some(owned =>
+      owned === normalizedRequired ||
+      owned.includes(normalizedRequired) ||
+      normalizedRequired.includes(owned)
+    );
+  });
+  const missingSkills = uniqueRequired.filter(skill => !matchedSkills.includes(skill));
+
+  return {
+    requiredSkills: uniqueRequired,
+    matchedSkills,
+    missingSkills
+  };
+}

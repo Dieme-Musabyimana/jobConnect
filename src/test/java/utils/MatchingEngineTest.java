@@ -87,4 +87,18 @@ public class MatchingEngineTest {
         String statusActive = MatchingEngine.evaluateStatus("Dec 31, 2026", "LIVE");
         assertEquals("ACTIVE", statusActive);
     }
+
+    @Test
+    void testExactSkillsGapAnalysis() {
+        User user = new User();
+        user.skills = Arrays.asList("JavaScript", "Git");
+
+        JobEntry job = new JobEntry();
+        job.requiredSkills = Arrays.asList("JavaScript", "React", "Git", "REST APIs");
+
+        var gap = MatchingEngine.analyzeSkillsGap(user, job);
+
+        assertEquals(Arrays.asList("JavaScript", "Git"), gap.get("matchedSkills"));
+        assertEquals(Arrays.asList("React", "REST APIs"), gap.get("missingSkills"));
+    }
 }
