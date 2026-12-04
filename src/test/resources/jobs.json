@@ -509,8 +509,25 @@
     "createdAt": "2026-12-04T13:42:49.403526600",
     "minimumMatchThreshold": 0
   },
+  "Communication Specialist": {
+    "id": "mifotra-0ec2013a",
+    "title": "Communication Specialist",
+    "organization": "MIFOTRA / Public Service Rwanda",
+    "category": "JOB",
+    "opportunityType": "JOB",
+    "requiredSkills": [],
+    "location": "Rwanda",
+    "sourceName": "MIFOTRA e-Recruitment",
+    "applicationUrl": "https://recruitment.mifotra.gov.rw",
+    "eligibilitySummary": "Official Rwandan Public Service vacancy. Apply directly through the MIFOTRA e-recruitment portal.",
+    "status": "LIVE",
+    "postedDate": "Dec 4, 2026",
+    "deadline": "Dec 14, 2026",
+    "createdAt": "2026-12-04T16:06:55.076534600",
+    "minimumMatchThreshold": 0
+  },
   "Educational Psychologist A0": {
-    "id": "mifotra-66dda822",
+    "id": "mifotra-978475db",
     "title": "Educational Psychologist A0",
     "organization": "MIFOTRA / Public Service Rwanda",
     "category": "JOB",
@@ -523,11 +540,11 @@
     "status": "LIVE",
     "postedDate": "Nov 30, 2026",
     "deadline": "Dec 8, 2026",
-    "createdAt": "2026-12-04T13:42:49.448954300",
+    "createdAt": "2026-12-04T16:06:55.384713800",
     "minimumMatchThreshold": 0
   },
   "Legal Researcher": {
-    "id": "mifotra-02a083bc",
+    "id": "mifotra-2dc1d160",
     "title": "Legal Researcher",
     "organization": "MIFOTRA / Public Service Rwanda",
     "category": "JOB",
@@ -540,7 +557,7 @@
     "status": "LIVE",
     "postedDate": "Nov 26, 2026",
     "deadline": "Dec 4, 2026",
-    "createdAt": "2026-12-04T13:42:49.487353800",
+    "createdAt": "2026-12-04T16:06:55.410715300",
     "minimumMatchThreshold": 0
   }
 }

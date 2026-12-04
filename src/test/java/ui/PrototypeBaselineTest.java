@@ -109,4 +109,48 @@ class PrototypeBaselineTest {
             }
         }
     }
+
+    @Test
+    void providerCanEditOwnPostAndProfileAndAlertsAreSeparate() {
+        try (BrowserContext context = browser.newContext()) {
+            Page page = context.newPage();
+            page.addInitScript("""
+                    localStorage.setItem('opportunityHub_currentUser', JSON.stringify({
+                      id: 'company-1', name: 'Test Company', email: 'company@example.com',
+                      role: 'HIRING_COMPANY', accountType: 'HIRING_COMPANY',
+                      organizationName: 'Test Company', minimumMatchThreshold: 0,
+                      skills: [], preferredCategories: [], notifyEmail: true
+                    }));
+                    localStorage.setItem('opportunityHub_communityJobs', JSON.stringify([{
+                      id: 'community-existing', title: 'QA role', organization: 'Test Company',
+                      createdByUserId: 'company-1', category: 'JOB', opportunityType: 'JOB',
+                      domainCategory: 'IT', requiredSkills: ['Java'], location: 'Kigali',
+                      applicationUrl: 'https://example.com/apply', minimumMatchThreshold: 0,
+                      status: 'LIVE'
+                    }]));
+                    """);
+            page.route("**/data/jobs.json", route -> route.fulfill(
+                    new Route.FulfillOptions().setStatus(200).setContentType("application/json").setBody("[]")));
+            page.route("**/data/notifications.json", route -> route.fulfill(
+                    new Route.FulfillOptions().setStatus(200).setContentType("application/json").setBody("[]")));
+            page.navigate(APP_URL);
+
+            page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Workspace")).click();
+            page.getByRole(AriaRole.BUTTON,
+                    new Page.GetByRoleOptions().setName("Review / edit job")).click();
+            page.getByLabel("Role title").fill("Updated QA role");
+            page.getByRole(AriaRole.BUTTON,
+                    new Page.GetByRoleOptions().setName("Save job changes")).click();
+            page.getByRole(AriaRole.HEADING,
+                    new Page.GetByRoleOptions().setName("Updated QA role")).waitFor();
+
+            page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Profile")).click();
+            page.getByRole(AriaRole.HEADING,
+                    new Page.GetByRoleOptions().setName("Professional Profile")).waitFor();
+            page.getByRole(AriaRole.BUTTON,
+                    new Page.GetByRoleOptions().setName("Alerts").setExact(true)).click();
+            page.getByRole(AriaRole.HEADING,
+                    new Page.GetByRoleOptions().setName("Alert Preferences")).waitFor();
+        }
+    }
 }

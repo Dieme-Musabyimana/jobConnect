@@ -183,6 +183,7 @@ export default function App() {
   });
 
   const [activeTab, setActiveTab] = useState('opportunities');
+  const [editingListingId, setEditingListingId] = useState(null);
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -385,13 +386,14 @@ export default function App() {
     }
   };
 
-  // Load Seed / Public Data on Mount
+  // Load public data on mount, when the browser regains focus, and after scraper updates.
   useEffect(() => {
-    async function loadData() {
-      setLoading(true);
+    async function loadData(showLoader = false) {
+      if (showLoader) setLoading(true);
       const applyJobs = (list) => {
-        setJobs([...communityJobs, ...list]);
-        [...communityJobs, ...list].forEach(item => {
+        const merged = [...communityJobs, ...list];
+        setJobs([...new Map(merged.map(item => [item.id || item.title, item])).values()]);
+        merged.forEach(item => {
           if (item.domainCategory) ensureCategoryExists(item.domainCategory);
         });
       };
@@ -448,8 +450,15 @@ export default function App() {
       setLoading(false);
     }
 
-    loadData();
-  }, []);
+    loadData(true);
+    const refresh = () => loadData();
+    const intervalId = window.setInterval(refresh, 15000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [communityJobs]);
 
   const userApplications = useMemo(() => {
     if (!currentUser) return [];
@@ -527,31 +536,6 @@ export default function App() {
   const handleRegistrationRoleChange = (accountType) => {
     setAuthAccountType(accountType);
     setAuthRoleRequested('YOUTH');
-    setAuthOrganization('');
-    setAuthEmployerName('');
-    setAuthEmployerRole('');
-    setAuthTeachingSubjects('');
-    setAuthLearningFocus('');
-    setAuthExperience('');
-    setAuthEduLevel("Bachelor's Degree");
-    setAuthField('');
-    setAuthSkills('');
-    setAuthSelectedCats([]);
-    setAuthAlertCategoryScope('SELECTED');
-    setAuthFrequency('IMMEDIATE');
-    if (accountType === 'HIRING_COMPANY') {
-      setAuthNotifyWhatsApp(false);
-      setAuthNotifySms(false);
-      setAuthNotifyEmail(true);
-    } else if ([...SEEKER_ACCOUNT_TYPES, 'EMPLOYED_WORKER'].includes(accountType)) {
-      setAuthNotifyWhatsApp(false);
-      setAuthNotifySms(false);
-      setAuthNotifyEmail(true);
-    } else {
-      setAuthNotifyWhatsApp(false);
-      setAuthNotifySms(false);
-      setAuthNotifyEmail(false);
-    }
     setAuthError('');
   };
 
@@ -574,6 +558,9 @@ export default function App() {
       summarySchedule: ''
     };
     handleSaveProfile({ ...currentUser, ...roleSpecific });
+    setEditingListingId(null);
+    setJobDraft({ title: '', category: 'IT', skills: '', location: 'Kigali, Rwanda', url: '', minimumMatchThreshold: 0 });
+    setLearningDraft({ title: '', skills: '', url: '' });
     setActiveTab('workspace');
   };
 
@@ -591,9 +578,11 @@ export default function App() {
       return;
     }
     const listing = {
+      ...communityJobs.find(job => job.id === editingListingId),
       id: `community-${Date.now()}`,
       title: jobDraft.title.trim(),
       organization: currentUser.organizationName || currentUser.name,
+      createdByUserId: currentUser.id,
       category: 'JOB',
       opportunityType: 'JOB',
       domainCategory: jobDraft.category,
@@ -605,13 +594,23 @@ export default function App() {
       sourceName: 'Community hiring post',
       postedDate: new Date().toLocaleDateString()
     };
-    const updated = [listing, ...communityJobs];
-    setCommunityJobs(updated);
-    setJobs(prev => [listing, ...prev]);
-    try { localStorage.setItem('opportunityHub_communityJobs', JSON.stringify(updated)); } catch (error) { /* ignore */ }
+    if (editingListingId) {
+      listing.id = editingListingId;
+      const updated = communityJobs.map(job => job.id === editingListingId ? listing : job);
+      setCommunityJobs(updated);
+      setJobs(prev => prev.map(job => job.id === editingListingId ? listing : job));
+      try { localStorage.setItem('opportunityHub_communityJobs', JSON.stringify(updated)); } catch (error) { /* ignore */ }
+    } else {
+      const updated = [listing, ...communityJobs];
+      setCommunityJobs(updated);
+      setJobs(prev => [listing, ...prev]);
+      try { localStorage.setItem('opportunityHub_communityJobs', JSON.stringify(updated)); } catch (error) { /* ignore */ }
+    }
+    const wasEditing = Boolean(editingListingId);
+    setEditingListingId(null);
     setJobDraft({ title: '', category: 'IT', skills: '', location: 'Kigali, Rwanda', url: '', minimumMatchThreshold: 0 });
-    setWorkspaceMessage('Your free job post is now visible in the opportunity catalog.');
-    recordActivity('COMMUNITY_JOB_POSTED', `A hiring post was added with a ${listing.minimumMatchThreshold}% match threshold.`);
+    setWorkspaceMessage(wasEditing ? 'Your job post was updated.' : 'Your free job post is now visible in the opportunity catalog.');
+    recordActivity(wasEditing ? 'COMMUNITY_JOB_UPDATED' : 'COMMUNITY_JOB_POSTED', `${wasEditing ? 'Updated' : 'Added'} hiring post: ${listing.title}`);
   };
 
   const saveCohortSchedule = async (e) => {
@@ -646,15 +645,19 @@ export default function App() {
     e.preventDefault();
     if (!checkGuestAccess('share a learning opportunity')) return;
     if (!learningDraft.title.trim()) {
-      setWorkspaceMessage('Add a course or learning pathway title.');
+      setWorkspaceMessage(currentUser.accountType === 'NGO_EVENT'
+        ? 'Add a program or event title.'
+        : 'Add a course or learning pathway title.');
       return;
     }
     const resource = {
+      ...communityJobs.find(job => job.id === editingListingId),
       id: `learning-${Date.now()}`,
       title: learningDraft.title.trim(),
       organization: currentUser.organizationName || currentUser.name,
-      category: 'TRAINING',
-      opportunityType: 'TRAINING',
+      createdByUserId: currentUser.id,
+      category: currentUser.accountType === 'NGO_EVENT' ? 'EVENT' : 'TRAINING',
+      opportunityType: currentUser.accountType === 'NGO_EVENT' ? 'EVENT' : 'TRAINING',
       domainCategory: currentUser.fieldOfStudy || 'Learning',
       requiredSkills: learningDraft.skills.split(',').map(skill => skill.trim()).filter(Boolean),
       location: 'Remote (Worldwide)',
@@ -663,13 +666,78 @@ export default function App() {
       sourceName: 'Community learning resource',
       postedDate: new Date().toLocaleDateString()
     };
-    setJobs(prev => [resource, ...prev]);
-    const updated = [resource, ...communityJobs];
+    const wasEditing = Boolean(editingListingId);
+    if (wasEditing) resource.id = editingListingId;
+    const updated = wasEditing
+      ? communityJobs.map(job => job.id === editingListingId ? resource : job)
+      : [resource, ...communityJobs];
+    setJobs(prev => wasEditing
+      ? prev.map(job => job.id === editingListingId ? resource : job)
+      : [resource, ...prev]);
     setCommunityJobs(updated);
     try { localStorage.setItem('opportunityHub_communityJobs', JSON.stringify(updated)); } catch (error) { /* ignore */ }
+    setEditingListingId(null);
     setLearningDraft({ title: '', skills: '', url: '' });
-    setWorkspaceMessage('Your learning opportunity is now listed in the public catalog.');
-    recordActivity('LEARNING_RESOURCE_POSTED', 'A community learning opportunity was added.');
+    setWorkspaceMessage(wasEditing ? 'Your learning opportunity was updated.' : 'Your learning opportunity is now listed in the public catalog.');
+    recordActivity(wasEditing ? 'LEARNING_RESOURCE_UPDATED' : 'LEARNING_RESOURCE_POSTED', `${wasEditing ? 'Updated' : 'Added'} learning opportunity: ${resource.title}`);
+  };
+
+  const editCommunityListing = (listing) => {
+    setEditingListingId(listing.id);
+    if (listing.opportunityType === 'JOB') {
+      setJobDraft({
+        title: listing.title || '',
+        category: listing.domainCategory || 'IT',
+        skills: (listing.requiredSkills || []).join(', '),
+        location: listing.location || 'Kigali, Rwanda',
+        url: listing.applicationUrl || '',
+        minimumMatchThreshold: Number(listing.minimumMatchThreshold) || 0
+      });
+    } else {
+      setLearningDraft({
+        title: listing.title || '',
+        skills: (listing.requiredSkills || []).join(', '),
+        url: listing.applicationUrl || ''
+      });
+    }
+    setWorkspaceMessage('');
+  };
+
+  const saveProfileImage = (field, file) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setWorkspaceMessage('Choose an image file.');
+      return;
+    }
+    if (file.size > 512 * 1024) {
+      setWorkspaceMessage('Images must be 512 KB or smaller for reliable browser profile storage.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        handleSaveProfile({ ...currentUser, [field]: reader.result });
+      } else {
+        setWorkspaceMessage('Could not read the selected image.');
+      }
+    };
+    reader.onerror = () => setWorkspaceMessage('Could not read the selected image.');
+    reader.readAsDataURL(file);
+  };
+
+  const refreshPublicListings = async () => {
+    try {
+      const response = await fetch('/data/jobs.json', { cache: 'no-store' });
+      if (!response.ok) throw new Error(`Could not load /data/jobs.json (HTTP ${response.status}).`);
+      const data = await response.json();
+      const publicJobs = Array.isArray(data) ? data : Object.values(data || {});
+      const merged = [...communityJobs, ...publicJobs];
+      setJobs([...new Map(merged.map(job => [job.id || job.title, job])).values()]);
+      setScraperStatusMsg(`Catalog refreshed: ${publicJobs.length} public listings loaded from public/data/jobs.json.`);
+    } catch (error) {
+      console.error('[Data] Could not refresh the public opportunity catalog:', error);
+      setScraperStatusMsg(`Catalog refresh failed: ${error.message}`);
+    }
   };
 
   // Handle Auth submission
@@ -740,17 +808,6 @@ export default function App() {
         setAuthError('Select at least one alert channel.');
         return;
       }
-      if (['SCHOOL', 'TRAINING_CENTER', 'PRIVATE_TUTOR', 'COURSE_PLATFORM', 'HIRING_COMPANY', 'NGO_EVENT'].includes(authAccountType)
-          && !authOrganization.trim()) {
-        setAuthError('Add your organization or provider name to continue.');
-        return;
-      }
-      if (['SCHOOL', 'TRAINING_CENTER', 'PRIVATE_TUTOR', 'COURSE_PLATFORM'].includes(authAccountType)
-          && !authTeachingSubjects.trim()) {
-        setAuthError('Add at least one subject or skill area you teach.');
-        return;
-      }
-
       const existing = registeredUsers.find(u => (u.email || '').toLowerCase() === authEmail.trim().toLowerCase());
       if (existing) {
         setAuthError('An account with this email address already exists. Please log in.');
@@ -1201,6 +1258,10 @@ export default function App() {
     || (ACCOUNT_TYPES.some(([value]) => value === currentUser?.role) ? currentUser.role : 'JOB_SEEKER');
   const skillsDemandRoles = [...SEEKER_ACCOUNT_TYPES, 'EMPLOYED_WORKER', 'TRAINING_CENTER', 'SCHOOL',
     'PRIVATE_TUTOR', 'COURSE_PLATFORM', 'HIRING_COMPANY', 'NGO_EVENT'];
+  const myCommunityListings = currentUser
+    ? communityJobs.filter(job => job.createdByUserId === currentUser.id
+      || (!job.createdByUserId && job.organization === (currentUser.organizationName || currentUser.name)))
+    : [];
 
   return (
     <div className={`min-h-screen flex flex-col font-sans transition-colors duration-200 ${
@@ -1295,10 +1356,23 @@ export default function App() {
                   : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
-              <span>Profile & Alerts</span>
+              <span>Profile</span>
               {profileSavedMsg && (
                 <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
               )}
+            </button>
+
+            <button
+              onClick={() => {
+                if (checkGuestAccess('manage alert preferences')) setActiveTab('alerts');
+              }}
+              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 ${
+                activeTab === 'alerts'
+                  ? (theme === 'dark' ? 'bg-slate-900 text-blue-400 font-bold shadow-sm' : 'bg-white text-blue-700 font-bold shadow-sm')
+                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              <span>Alerts</span>
             </button>
 
             <button
@@ -1473,6 +1547,11 @@ export default function App() {
                 ? 'bg-slate-900 border-slate-800'
                 : 'bg-white border-slate-200 shadow-sm'
             }`}>
+              {isAdmin && <div className="flex items-center justify-between gap-3 text-xs">
+                <p className="text-slate-500">The live MIFOTRA scraper is a separate Java/Playwright process. Run <code>mvn compile exec:java</code> from the project root, then refresh this catalog.</p>
+                <button type="button" onClick={refreshPublicListings} className="shrink-0 rounded-lg border px-3 py-2 font-bold">Refresh scraped listings</button>
+              </div>}
+              {isAdmin && scraperStatusMsg && <p className="text-xs text-blue-700 dark:text-blue-300" role="status">{scraperStatusMsg}</p>}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Search</label>
@@ -1728,10 +1807,10 @@ export default function App() {
             <div className="border-b border-slate-200 dark:border-slate-800 pb-4 flex justify-between items-start">
               <div>
                 <h2 className="text-base font-black text-slate-900 dark:text-slate-100">
-                  Profile & Category Alert Preferences
+                  Professional Profile
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Alerts are delivered automatically upon opportunity discovery based on your opted-in categories.
+                  Build your professional profile. All profile details beyond your name and email are optional.
                 </p>
               </div>
               {profileSavedMsg && (
@@ -1741,7 +1820,29 @@ export default function App() {
               )}
             </div>
 
-            {/* Profile Fields */}
+            <section className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
+              <div
+                className="h-36 bg-cover bg-center bg-slate-200 dark:bg-slate-800"
+                style={currentUser.backgroundPicture ? { backgroundImage: `url(${currentUser.backgroundPicture})` } : undefined}
+                aria-label="Profile background image"
+              />
+              <div className="-mt-10 flex items-end gap-4 px-5 pb-4">
+                {currentUser.profilePicture
+                  ? <img src={currentUser.profilePicture} alt={`${currentUser.name} profile`} className="h-20 w-20 rounded-full border-4 border-white bg-white object-cover dark:border-slate-900" />
+                  : <div className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-white bg-blue-600 text-2xl font-black text-white dark:border-slate-900">{(currentUser.name || '?').charAt(0).toUpperCase()}</div>}
+                <p className="pb-2 text-sm font-bold">{currentUser.jobTitle || 'Add a professional headline'}</p>
+              </div>
+              <div className="grid gap-3 px-5 pb-5 sm:grid-cols-2">
+                <label className="text-xs font-bold">Profile photo <span className="font-normal text-slate-500">(optional, max 512 KB)</span>
+                  <input type="file" accept="image/*" onChange={e => saveProfileImage('profilePicture', e.target.files?.[0])} className="mt-1 block w-full text-xs" />
+                </label>
+                <label className="text-xs font-bold">Background photo <span className="font-normal text-slate-500">(optional, max 512 KB)</span>
+                  <input type="file" accept="image/*" onChange={e => saveProfileImage('backgroundPicture', e.target.files?.[0])} className="mt-1 block w-full text-xs" />
+                </label>
+              </div>
+            </section>
+
+            {/* Professional profile fields */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Full Name</label>
@@ -1753,6 +1854,15 @@ export default function App() {
                     theme === 'dark' ? 'bg-slate-800 border-slate-700 text-slate-100' : 'bg-slate-50 border-slate-300 text-slate-800'
                   }`}
                 />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Professional headline / title</label>
+                <input type="text" value={currentUser.jobTitle || ''} onChange={(e) => handleSaveProfile({ ...currentUser, jobTitle: e.target.value })} placeholder="e.g. Electrical Engineer | Renewable Energy" className={`w-full text-xs p-2.5 border rounded-lg ${theme === 'dark' ? 'bg-slate-800 border-slate-700 text-slate-100' : 'bg-slate-50 border-slate-300 text-slate-800'}`} />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Professional summary</label>
+                <textarea rows={4} value={currentUser.professionalSummary || ''} onChange={(e) => handleSaveProfile({ ...currentUser, professionalSummary: e.target.value })} placeholder="Summarize your experience, strengths, and career goals." className={`w-full text-xs p-2.5 border rounded-lg ${theme === 'dark' ? 'bg-slate-800 border-slate-700 text-slate-100' : 'bg-slate-50 border-slate-300 text-slate-800'}`} />
               </div>
 
               <div>
@@ -1829,6 +1939,19 @@ export default function App() {
               </div>
 
               <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Location</label>
+                <input type="text" value={currentUser.preferredLocation || ''} onChange={(e) => handleSaveProfile({ ...currentUser, preferredLocation: e.target.value })} placeholder="City, country" className={`w-full text-xs p-2.5 border rounded-lg ${theme === 'dark' ? 'bg-slate-800 border-slate-700 text-slate-100' : 'bg-slate-50 border-slate-300 text-slate-800'}`} />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">LinkedIn profile</label>
+                <input type="url" value={currentUser.linkedInUrl || ''} onChange={(e) => handleSaveProfile({ ...currentUser, linkedInUrl: e.target.value })} placeholder="https://www.linkedin.com/in/..." className={`w-full text-xs p-2.5 border rounded-lg ${theme === 'dark' ? 'bg-slate-800 border-slate-700 text-slate-100' : 'bg-slate-50 border-slate-300 text-slate-800'}`} />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Portfolio or personal website</label>
+                <input type="url" value={currentUser.portfolioUrl || ''} onChange={(e) => handleSaveProfile({ ...currentUser, portfolioUrl: e.target.value })} placeholder="https://" className={`w-full text-xs p-2.5 border rounded-lg ${theme === 'dark' ? 'bg-slate-800 border-slate-700 text-slate-100' : 'bg-slate-50 border-slate-300 text-slate-800'}`} />
+              </div>
+
+              <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Education Level</label>
                 <select
                   value={currentUser.educationLevel || "Bachelor's Degree"}
@@ -1878,158 +2001,6 @@ export default function App() {
                   }`}
                 />
               </div>
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Digest cadence</label>
-                <select value={currentUser.notificationFrequency || 'WEEKLY'} onChange={(e) => handleSaveProfile({ ...currentUser, notificationFrequency: e.target.value })} className={`w-full text-xs p-2.5 border rounded-lg ${theme === 'dark' ? 'bg-slate-800 border-slate-700 text-slate-100' : 'bg-white border-slate-300 text-slate-800'}`}>
-                  <option value="IMMEDIATE">As opportunities are found</option>
-                  <option value="DAILY">Daily digest</option>
-                  <option value="WEEKLY">Weekly digest</option>
-                </select>
-              </div>
-              <div className="sm:col-span-2">
-                <p className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">Opportunity categories</p>
-                <div className="flex flex-wrap gap-2">
-                  {categories.filter(category => category !== 'ALL').map(category => {
-                    const selected = (currentUser.preferredCategories || []).includes(category);
-                    return <label key={category} className="flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs">
-                      <input type="checkbox" checked={selected} onChange={(e) => {
-                        const next = e.target.checked
-                          ? [...(currentUser.preferredCategories || []), category]
-                          : (currentUser.preferredCategories || []).filter(item => item !== category);
-                        handleSaveProfile({ ...currentUser, preferredCategories: next });
-                      }} />
-                      {category}
-                    </label>;
-                  })}
-                </div>
-              </div>
-
-              {/* Explicit Category Alert Opt-In Box */}
-              <div className={`sm:col-span-2 p-4 rounded-xl border transition-colors space-y-3 ${
-                theme === 'dark' ? 'bg-slate-800/80 border-slate-700' : 'bg-blue-50/50 border-blue-200'
-              }`}>
-                <div className="flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    id="catOptIn"
-                    checked={Boolean(currentUser.optInCategoryAlerts)}
-                    onChange={(e) => handleSaveProfile({ ...currentUser, optInCategoryAlerts: e.target.checked })}
-                    className="mt-1 rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
-                  />
-                  <div>
-                    <label htmlFor="catOptIn" className="text-xs font-bold text-slate-900 dark:text-slate-100 cursor-pointer">
-                      Receive automatic alerts when opportunities matching your chosen categories are discovered
-                    </label>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      Strict opt-in: Alerts are only dispatched when new listings match your category preferences and reach a 60% match score.
-                    </p>
-                  </div>
-                </div>
-
-                {currentUser.optInCategoryAlerts && (
-                  <div className="pt-2 pl-7 space-y-2">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Alert Category Scope:</p>
-                    <div className="flex items-center gap-4 text-xs">
-                      <label className="flex items-center gap-1.5 cursor-pointer">
-                        <input
-                          type="radio"
-                          name="alertScope"
-                          value="SELECTED"
-                          checked={currentUser.alertCategoryScope !== 'ALL'}
-                          onChange={() => handleSaveProfile({ ...currentUser, alertCategoryScope: 'SELECTED' })}
-                          className="text-blue-600"
-                        />
-                        <span>Only My Selected Categories</span>
-                      </label>
-                      <label className="flex items-center gap-1.5 cursor-pointer">
-                        <input
-                          type="radio"
-                          name="alertScope"
-                          value="ALL"
-                          checked={currentUser.alertCategoryScope === 'ALL'}
-                          onChange={() => handleSaveProfile({ ...currentUser, alertCategoryScope: 'ALL' })}
-                          className="text-blue-600"
-                        />
-                        <span>All Categories</span>
-                      </label>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Alert Channel Choices with Practical Guidance */}
-              <div className={`sm:col-span-2 p-4 rounded-xl border space-y-3 ${
-                theme === 'dark' ? 'bg-slate-800/60 border-slate-700' : 'bg-slate-50 border-slate-200'
-              }`}>
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                  Notification Channels & Delivery Guidance
-                </h3>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <div className={`p-3 rounded-xl border transition ${
-                    currentUser.notifySms
-                      ? (theme === 'dark' ? 'bg-blue-950/40 border-blue-800' : 'bg-blue-50 border-blue-300')
-                      : (theme === 'dark' ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200')
-                  }`}>
-                    <label className="flex items-start gap-2.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(currentUser.notifySms)}
-                        onChange={(e) => handleSaveProfile({ ...currentUser, notifySms: e.target.checked })}
-                        className="mt-0.5 rounded text-blue-600"
-                      />
-                      <div>
-                        <p className="text-xs font-bold">SMS Alerts</p>
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                          SMS for users rarely online or with limited data.
-                        </p>
-                      </div>
-                    </label>
-                  </div>
-
-                  <div className={`p-3 rounded-xl border transition ${
-                    currentUser.notifyWhatsApp
-                      ? (theme === 'dark' ? 'bg-emerald-950/40 border-emerald-800' : 'bg-emerald-50 border-emerald-300')
-                      : (theme === 'dark' ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200')
-                  }`}>
-                    <label className="flex items-start gap-2.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(currentUser.notifyWhatsApp)}
-                        onChange={(e) => handleSaveProfile({ ...currentUser, notifyWhatsApp: e.target.checked })}
-                        className="mt-0.5 rounded text-emerald-600"
-                      />
-                      <div>
-                        <p className="text-xs font-bold">WhatsApp Alerts</p>
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                          WhatsApp for users online often who rarely check email.
-                        </p>
-                      </div>
-                    </label>
-                  </div>
-
-                  <div className={`p-3 rounded-xl border transition ${
-                    currentUser.notifyEmail
-                      ? (theme === 'dark' ? 'bg-indigo-950/40 border-indigo-800' : 'bg-indigo-50 border-indigo-300')
-                      : (theme === 'dark' ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200')
-                  }`}>
-                    <label className="flex items-start gap-2.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(currentUser.notifyEmail)}
-                        onChange={(e) => handleSaveProfile({ ...currentUser, notifyEmail: e.target.checked })}
-                        className="mt-0.5 rounded text-indigo-600"
-                      />
-                      <div>
-                        <p className="text-xs font-bold">Email Digest</p>
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                          Email for detailed opportunity summaries and links.
-                        </p>
-                      </div>
-                    </label>
-                  </div>
-                </div>
-              </div>
             </div>
 
             <div className="flex justify-end pt-3">
@@ -2038,10 +2009,58 @@ export default function App() {
                 onClick={() => handleSaveProfile(currentUser)}
                 className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm transition"
               >
-                Save Preferences
+                Save Profile
               </button>
             </div>
           </div>
+        )}
+
+        {activeTab === 'alerts' && currentUser && (
+          <section className={`max-w-3xl mx-auto p-6 rounded-2xl border space-y-6 ${
+            theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm'
+          }`}>
+            <header>
+              <h2 className="text-base font-black">Alert Preferences</h2>
+              <p className="mt-1 text-xs text-slate-500">Choose what opportunities trigger grouped 60%+ alerts and which channels to use.</p>
+            </header>
+            <label className="flex items-start gap-3 rounded-xl border p-4">
+              <input type="checkbox" checked={Boolean(currentUser.optInCategoryAlerts)} onChange={e => handleSaveProfile({ ...currentUser, optInCategoryAlerts: e.target.checked })} />
+              <span className="text-sm font-bold">Receive automatic opportunity alerts</span>
+            </label>
+            <div>
+              <h3 className="mb-2 text-xs font-bold">Opportunity categories</h3>
+              <div className="flex flex-wrap gap-2">
+                {categories.filter(category => category !== 'ALL').map(category => {
+                  const selected = (currentUser.preferredCategories || []).includes(category);
+                  return <label key={category} className="flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs">
+                    <input type="checkbox" checked={selected} onChange={e => {
+                      const next = e.target.checked
+                        ? [...(currentUser.preferredCategories || []), category]
+                        : (currentUser.preferredCategories || []).filter(item => item !== category);
+                      handleSaveProfile({ ...currentUser, preferredCategories: next });
+                    }} />
+                    {category}
+                  </label>;
+                })}
+              </div>
+            </div>
+            <fieldset disabled={!currentUser.optInCategoryAlerts} className="flex flex-wrap gap-5 text-sm">
+              <legend className="mb-2 text-xs font-bold">Alert category scope</legend>
+              <label className="flex items-center gap-2"><input type="radio" name="alertScope" checked={currentUser.alertCategoryScope !== 'ALL'} onChange={() => handleSaveProfile({ ...currentUser, alertCategoryScope: 'SELECTED' })} />Selected categories</label>
+              <label className="flex items-center gap-2"><input type="radio" name="alertScope" checked={currentUser.alertCategoryScope === 'ALL'} onChange={() => handleSaveProfile({ ...currentUser, alertCategoryScope: 'ALL' })} />All categories</label>
+            </fieldset>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-xs font-bold">Digest frequency
+                <select value={currentUser.notificationFrequency || 'IMMEDIATE'} onChange={e => handleSaveProfile({ ...currentUser, notificationFrequency: e.target.value })} className="mt-1 w-full rounded-lg border p-2 text-sm dark:bg-slate-800">
+                  <option value="IMMEDIATE">As opportunities are found</option><option value="DAILY">Daily</option><option value="WEEKLY">Weekly</option>
+                </select>
+              </label>
+              <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={Boolean(currentUser.notifySms)} onChange={e => handleSaveProfile({ ...currentUser, notifySms: e.target.checked })} />SMS alerts</label>
+              <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={Boolean(currentUser.notifyWhatsApp)} onChange={e => handleSaveProfile({ ...currentUser, notifyWhatsApp: e.target.checked })} />WhatsApp alerts</label>
+              <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={Boolean(currentUser.notifyEmail)} onChange={e => handleSaveProfile({ ...currentUser, notifyEmail: e.target.checked })} />Email digests</label>
+            </div>
+            <p className="text-xs text-slate-500">Alerts require opt-in and a match score of at least 60%. Add or update your phone and email under Profile.</p>
+          </section>
         )}
 
         {/* TAB 3: APPLICATION TRACKER */}
@@ -2534,12 +2553,22 @@ export default function App() {
                       <option value="80">80% match gate</option>
                     </select>
                   </label>
-                  <button type="submit" className="hub-primary">Publish free job post</button>
+                  <button type="submit" className="hub-primary">{editingListingId ? 'Save job changes' : 'Publish free job post'}</button>
+                  {editingListingId && <button type="button" className="hub-secondary" onClick={() => {
+                    setEditingListingId(null);
+                    setJobDraft({ title: '', category: 'IT', skills: '', location: 'Kigali, Rwanda', url: '', minimumMatchThreshold: 0 });
+                  }}>Cancel editing</button>}
                 </form>
                 <p className="hub-muted"><span className="paid-feature-badge">Paid feature</span> A positive minimum match blocks below-threshold applicants. Testing access is open while payment enforcement is disabled.</p>
                 <h3 className="hub-subheading">Your published roles</h3>
-                <div className="hub-list">{communityJobs.filter(job => job.organization === (currentUser.organizationName || currentUser.name)).map(job => (
-                  <p key={job.id}>{job.title} · {Number(job.minimumMatchThreshold) > 0 ? `${job.minimumMatchThreshold}% minimum match` : 'Open applications'}</p>
+                <div className="hub-grid">{myCommunityListings.filter(job => job.opportunityType === 'JOB').map(job => (
+                  <article className="hub-card" key={job.id}>
+                    <h3>{job.title}</h3>
+                    <p>{job.organization} · {job.location || 'Location not specified'} · {Number(job.minimumMatchThreshold) > 0 ? `${job.minimumMatchThreshold}% minimum match` : 'Open applications'}</p>
+                    <p className="hub-muted">Required skills: {(job.requiredSkills || []).join(', ') || 'Not specified'}</p>
+                    {job.applicationUrl && <a href={job.applicationUrl} target="_blank" rel="noopener noreferrer" className="hub-links">{job.applicationUrl}</a>}
+                    <button type="button" className="hub-secondary" onClick={() => editCommunityListing(job)}>Review / edit job</button>
+                  </article>
                 ))}</div>
                 <p className="hub-muted">Set 0% for free open applications, or activate a paid match-score gate for qualified applications only.</p>
               </section>
@@ -2554,11 +2583,18 @@ export default function App() {
                   <label>{dashboardAccountType === 'PRIVATE_TUTOR' ? 'Lesson title' : dashboardAccountType === 'SCHOOL' ? 'Program title' : 'Course or intake title'}<input required value={learningDraft.title} onChange={(e) => setLearningDraft({ ...learningDraft, title: e.target.value })} /></label>
                   <label>Skills taught, comma separated<input required value={learningDraft.skills} onChange={(e) => setLearningDraft({ ...learningDraft, skills: e.target.value })} /></label>
                   <label>Enrollment link<input type="url" value={learningDraft.url} onChange={(e) => setLearningDraft({ ...learningDraft, url: e.target.value })} placeholder="https://" /></label>
-                  <button type="submit" className="hub-primary">List learning opportunity</button>
+                  <button type="submit" className="hub-primary">{editingListingId ? 'Save listing changes' : 'List learning opportunity'}</button>
+                  {editingListingId && <button type="button" className="hub-secondary" onClick={() => {
+                    setEditingListingId(null);
+                    setLearningDraft({ title: '', skills: '', url: '' });
+                  }}>Cancel editing</button>}
                 </form>
                 <h3 className="hub-subheading">Your learning listings</h3>
-                <div className="hub-list">{communityJobs.filter(job => job.organization === (currentUser.organizationName || currentUser.name) && job.opportunityType === 'TRAINING').map(job => (
-                  <p key={job.id}>{job.title} · {(job.requiredSkills || []).join(', ')}</p>
+                <div className="hub-grid">{myCommunityListings.filter(job => job.opportunityType === 'TRAINING').map(job => (
+                  <article className="hub-card" key={job.id}>
+                    <h3>{job.title}</h3><p>{(job.requiredSkills || []).join(', ')}</p>
+                    <button type="button" className="hub-secondary" onClick={() => editCommunityListing(job)}>Review / edit listing</button>
+                  </article>
                 ))}</div>
                 {dashboardAccountType === 'PRIVATE_TUTOR' || dashboardAccountType === 'COURSE_PLATFORM' ? (
                   <div className="mt-4">
@@ -2611,8 +2647,19 @@ export default function App() {
                   <label>Program or event title<input required value={learningDraft.title} onChange={(e) => setLearningDraft({ ...learningDraft, title: e.target.value })} /></label>
                   <label>Participant skills or focus<input value={learningDraft.skills} onChange={(e) => setLearningDraft({ ...learningDraft, skills: e.target.value })} /></label>
                   <label>Program information link<input type="url" value={learningDraft.url} onChange={(e) => setLearningDraft({ ...learningDraft, url: e.target.value })} placeholder="https://" /></label>
-                  <button type="submit" className="hub-primary">Publish program listing</button>
+                  <button type="submit" className="hub-primary">{editingListingId ? 'Save program changes' : 'Publish program listing'}</button>
+                  {editingListingId && <button type="button" className="hub-secondary" onClick={() => {
+                    setEditingListingId(null);
+                    setLearningDraft({ title: '', skills: '', url: '' });
+                  }}>Cancel editing</button>}
                 </form>
+                <h3 className="hub-subheading">Your published programs and events</h3>
+                <div className="hub-grid">{myCommunityListings.filter(item => item.opportunityType === 'EVENT').map(item => (
+                  <article className="hub-card" key={item.id}>
+                    <h3>{item.title}</h3><p>{(item.requiredSkills || []).join(', ') || 'Program / event information'}</p>
+                    <button type="button" className="hub-secondary" onClick={() => editCommunityListing(item)}>Review / edit listing</button>
+                  </article>
+                ))}</div>
               </section>
             )}
           </div>
