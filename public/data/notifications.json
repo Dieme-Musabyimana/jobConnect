@@ -1,5 +1,245 @@
 [
   {
+    "id": "b4bb986a-5027-4865-80ce-d2d1cd936ca0",
+    "timestamp": "2026-12-04T17:13:45.503329400",
+    "channel": "EMAIL",
+    "recipient": "user-syo35jvlMkqluAfACwAZew4VNKE2FmBbJhRXS-kdLhg",
+    "recipientKey": "user-syo35jvlMkqluAfACwAZew4VNKE2FmBbJhRXS-kdLhg",
+    "opportunityTitle": "Legal Researcher",
+    "opportunityTitles": [
+      "Legal Researcher"
+    ],
+    "sentOpportunityTitles": [
+      "Legal Researcher"
+    ],
+    "sentOpportunityIds": [
+      "mifotra-00c63831"
+    ],
+    "jobCount": 1,
+    "matchScore": 69.5,
+    "matchScores": [
+      69.5
+    ],
+    "status": "SIMULATED_EMAIL_SENT",
+    "messageSnippet": "Opportunity digest with 1 new matches."
+  },
+  {
+    "id": "2fc7fa5c-3045-41d2-a1e8-8dbf8ed580e3",
+    "timestamp": "2026-12-04T17:13:45.493310700",
+    "channel": "WHATSAPP",
+    "recipient": "user-syo35jvlMkqluAfACwAZew4VNKE2FmBbJhRXS-kdLhg",
+    "recipientKey": "user-syo35jvlMkqluAfACwAZew4VNKE2FmBbJhRXS-kdLhg",
+    "sentOpportunityIds": [
+      "mifotra-00c63831"
+    ],
+    "sentOpportunityTitles": [
+      "Legal Researcher"
+    ],
+    "opportunityTitles": [
+      "Legal Researcher"
+    ],
+    "opportunityTitle": "Legal Researcher",
+    "organization": "MIFOTRA / Public Service Rwanda",
+    "matchScore": 69.5,
+    "matchScores": [
+      69.5
+    ],
+    "status": "LIVE_WHATSAPP_SENT",
+    "messageSnippet": "Opportunity digest with 1 new matches."
+  },
+  {
+    "id": "1c2dd19f-b612-41fd-bb94-c764b34df346",
+    "timestamp": "2026-12-04T17:13:44.409437500",
+    "channel": "EMAIL",
+    "recipient": "user-O1m3psl3lpcVfBT_EvKXxktCF6aiuIgp0YiqRMWtAqM",
+    "recipientKey": "user-O1m3psl3lpcVfBT_EvKXxktCF6aiuIgp0YiqRMWtAqM",
+    "opportunityTitle": "Legal Researcher",
+    "opportunityTitles": [
+      "Legal Researcher"
+    ],
+    "sentOpportunityTitles": [
+      "Legal Researcher"
+    ],
+    "sentOpportunityIds": [
+      "mifotra-00c63831"
+    ],
+    "jobCount": 1.0,
+    "matchScore": 69.5,
+    "matchScores": [
+      69.5
+    ],
+    "status": "SIMULATED_EMAIL_SENT",
+    "messageSnippet": "Opportunity digest with 1 new matches."
+  },
+  {
+    "id": "3190d927-56f3-46ac-a1dc-61c9cdf66f52",
+    "timestamp": "2026-12-04T17:13:44.395849600",
+    "channel": "WHATSAPP",
+    "recipient": "user-O1m3psl3lpcVfBT_EvKXxktCF6aiuIgp0YiqRMWtAqM",
+    "recipientKey": "user-O1m3psl3lpcVfBT_EvKXxktCF6aiuIgp0YiqRMWtAqM",
+    "sentOpportunityIds": [
+      "mifotra-00c63831"
+    ],
+    "sentOpportunityTitles": [
+      "Legal Researcher"
+    ],
+    "opportunityTitles": [
+      "Legal Researcher"
+    ],
+    "opportunityTitle": "Legal Researcher",
+    "organization": "MIFOTRA / Public Service Rwanda",
+    "matchScore": 69.5,
+    "matchScores": [
+      69.5
+    ],
+    "status": "LIVE_WHATSAPP_SENT",
+    "messageSnippet": "Opportunity digest with 1 new matches."
+  },
+  {
+    "id": "9dd3361f-7a14-4389-b709-cd5ebfde1976",
+    "timestamp": "2026-12-04T17:13:43.394062400",
+    "channel": "EMAIL",
+    "recipient": "user-mQxR5x-uJMa3dbR9JibuifNXTeID10IfTSDfoFsyYQ8",
+    "recipientKey": "user-mQxR5x-uJMa3dbR9JibuifNXTeID10IfTSDfoFsyYQ8",
+    "opportunityTitle": "Legal Researcher",
+    "opportunityTitles": [
+      "Legal Researcher"
+    ],
+    "sentOpportunityTitles": [
+      "Legal Researcher"
+    ],
+    "sentOpportunityIds": [
+      "mifotra-00c63831"
+    ],
+    "jobCount": 1.0,
+    "matchScore": 69.5,
+    "matchScores": [
+      69.5
+    ],
+    "status": "SIMULATED_EMAIL_SENT",
+    "messageSnippet": "Opportunity digest with 1 new matches."
+  },
+  {
+    "id": "9fec2ddf-86c8-46c4-9116-bba3d65e036c",
+    "timestamp": "2026-12-04T17:13:43.381736100",
+    "channel": "WHATSAPP",
+    "recipient": "user-mQxR5x-uJMa3dbR9JibuifNXTeID10IfTSDfoFsyYQ8",
+    "recipientKey": "user-mQxR5x-uJMa3dbR9JibuifNXTeID10IfTSDfoFsyYQ8",
+    "sentOpportunityIds": [
+      "mifotra-00c63831"
+    ],
+    "sentOpportunityTitles": [
+      "Legal Researcher"
+    ],
+    "opportunityTitles": [
+      "Legal Researcher"
+    ],
+    "opportunityTitle": "Legal Researcher",
+    "organization": "MIFOTRA / Public Service Rwanda",
+    "matchScore": 69.5,
+    "matchScores": [
+      69.5
+    ],
+    "status": "LIVE_WHATSAPP_SENT",
+    "messageSnippet": "Opportunity digest with 1 new matches."
+  },
+  {
+    "id": "357c34dc-961f-4055-b8fb-b7ac6e927020",
+    "timestamp": "2026-12-04T17:13:42.483398500",
+    "channel": "EMAIL",
+    "recipient": "user-XEfkZIoh1xhwGOtS89owajPi4noIy_jJ8SzEm2w7Xhk",
+    "recipientKey": "user-XEfkZIoh1xhwGOtS89owajPi4noIy_jJ8SzEm2w7Xhk",
+    "opportunityTitle": "Legal Researcher",
+    "opportunityTitles": [
+      "Legal Researcher"
+    ],
+    "sentOpportunityTitles": [
+      "Legal Researcher"
+    ],
+    "sentOpportunityIds": [
+      "mifotra-00c63831"
+    ],
+    "jobCount": 1.0,
+    "matchScore": 69.5,
+    "matchScores": [
+      69.5
+    ],
+    "status": "SIMULATED_EMAIL_SENT",
+    "messageSnippet": "Opportunity digest with 1 new matches."
+  },
+  {
+    "id": "48af1840-72b8-42cc-b51b-dc59ba10a08f",
+    "timestamp": "2026-12-04T17:13:42.453900900",
+    "channel": "WHATSAPP",
+    "recipient": "user-XEfkZIoh1xhwGOtS89owajPi4noIy_jJ8SzEm2w7Xhk",
+    "recipientKey": "user-XEfkZIoh1xhwGOtS89owajPi4noIy_jJ8SzEm2w7Xhk",
+    "sentOpportunityIds": [
+      "mifotra-00c63831"
+    ],
+    "sentOpportunityTitles": [
+      "Legal Researcher"
+    ],
+    "opportunityTitles": [
+      "Legal Researcher"
+    ],
+    "opportunityTitle": "Legal Researcher",
+    "organization": "MIFOTRA / Public Service Rwanda",
+    "matchScore": 69.5,
+    "matchScores": [
+      69.5
+    ],
+    "status": "LIVE_WHATSAPP_SENT",
+    "messageSnippet": "Opportunity digest with 1 new matches."
+  },
+  {
+    "id": "94c6898e-e87d-4c66-8ba6-e30ce96925b7",
+    "timestamp": "2026-12-04T17:13:41.445881200",
+    "channel": "EMAIL",
+    "recipient": "user-5TkE_R5BLFVU46-qhr3YfFrSB3vHAMgFyTXr3IELfSM",
+    "recipientKey": "user-5TkE_R5BLFVU46-qhr3YfFrSB3vHAMgFyTXr3IELfSM",
+    "opportunityTitle": "Legal Researcher",
+    "opportunityTitles": [
+      "Legal Researcher"
+    ],
+    "sentOpportunityTitles": [
+      "Legal Researcher"
+    ],
+    "sentOpportunityIds": [
+      "mifotra-00c63831"
+    ],
+    "jobCount": 1.0,
+    "matchScore": 69.5,
+    "matchScores": [
+      69.5
+    ],
+    "status": "SIMULATED_EMAIL_SENT",
+    "messageSnippet": "Opportunity digest with 1 new matches."
+  },
+  {
+    "id": "4e5433da-e7b7-4265-b12e-0cfa695ede41",
+    "timestamp": "2026-12-04T17:13:41.386920200",
+    "channel": "WHATSAPP",
+    "recipient": "user-5TkE_R5BLFVU46-qhr3YfFrSB3vHAMgFyTXr3IELfSM",
+    "recipientKey": "user-5TkE_R5BLFVU46-qhr3YfFrSB3vHAMgFyTXr3IELfSM",
+    "sentOpportunityIds": [
+      "mifotra-00c63831"
+    ],
+    "sentOpportunityTitles": [
+      "Legal Researcher"
+    ],
+    "opportunityTitles": [
+      "Legal Researcher"
+    ],
+    "opportunityTitle": "Legal Researcher",
+    "organization": "MIFOTRA / Public Service Rwanda",
+    "matchScore": 69.5,
+    "matchScores": [
+      69.5
+    ],
+    "status": "LIVE_WHATSAPP_SENT",
+    "messageSnippet": "Opportunity digest with 1 new matches."
+  },
+  {
     "id": "53118f0e-6614-4c6c-ac71-2d30886faecc",
     "timestamp": "2026-12-04T13:42:59.650948400",
     "channel": "WHATSAPP",

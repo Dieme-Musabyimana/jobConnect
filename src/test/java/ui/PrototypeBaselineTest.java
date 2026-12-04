@@ -11,6 +11,7 @@ import java.nio.file.Paths;
 import java.time.Instant;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PrototypeBaselineTest {
@@ -128,6 +129,9 @@ class PrototypeBaselineTest {
                       applicationUrl: 'https://example.com/apply', minimumMatchThreshold: 0,
                       status: 'LIVE'
                     }]));
+                    localStorage.setItem('opportunityHub_categories', JSON.stringify([
+                      'IT', 'it', 'Data Science', ' Data Science '
+                    ]));
                     """);
             page.route("**/data/jobs.json", route -> route.fulfill(
                     new Route.FulfillOptions().setStatus(200).setContentType("application/json").setBody("[]")));
@@ -143,6 +147,22 @@ class PrototypeBaselineTest {
                     new Page.GetByRoleOptions().setName("Save job changes")).click();
             page.getByRole(AriaRole.HEADING,
                     new Page.GetByRoleOptions().setName("Updated QA role")).waitFor();
+
+            page.getByLabel("Role title").fill("Climate scholarship");
+            Locator listingForm = page.locator("form.hub-form").first();
+            listingForm.locator("select").nth(0).selectOption("SCHOLARSHIP");
+            listingForm.locator("select").nth(1).selectOption("__ADD_NEW__");
+            listingForm.getByPlaceholder("Enter a category not listed").fill("Climate Finance");
+            page.getByRole(AriaRole.BUTTON,
+                    new Page.GetByRoleOptions().setName("Publish free job post")).click();
+            page.locator("nav").getByText("Opportunities").click();
+            List<String> categoryOptions = page.locator("[aria-label='Opportunity category filter']")
+                    .locator("option").allTextContents();
+            List<String> typeOptions = page.locator("[aria-label='Opportunity format filter']")
+                    .locator("option").allTextContents();
+            assertEquals(1, categoryOptions.stream().filter("Climate Finance"::equals).count());
+            assertEquals(1, categoryOptions.stream().filter("Data Science"::equals).count());
+            assertEquals(1, typeOptions.stream().filter("SCHOLARSHIP"::equals).count());
 
             page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Profile")).click();
             page.getByRole(AriaRole.HEADING,

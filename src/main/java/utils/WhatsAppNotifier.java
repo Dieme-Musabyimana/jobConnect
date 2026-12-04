@@ -151,7 +151,7 @@ public class WhatsAppNotifier {
         if (user == null || matches == null || !user.active || !user.notifyWhatsApp || !user.optInCategoryAlerts) {
             return 0;
         }
-        String recipientKey = recipientKey(user);
+        String recipientKey = NotificationDigest.recipientIdentifier(user);
         List<OpportunityMatch> unsentMatches = new ArrayList<>();
         Set<String> candidateKeys = new HashSet<>();
         for (OpportunityMatch candidate : matches) {
@@ -220,7 +220,7 @@ public class WhatsAppNotifier {
         logEntry.put("id", UUID.randomUUID().toString());
         logEntry.put("timestamp", LocalDateTime.now().toString());
         logEntry.put("channel", "WHATSAPP");
-        logEntry.put("recipient", cleanText(user.name, 80));
+        logEntry.put("recipient", recipientKey);
         logEntry.put("recipientKey", recipientKey);
         logEntry.put("sentOpportunityIds", sentIds);
         logEntry.put("sentOpportunityTitles", sentTitles);

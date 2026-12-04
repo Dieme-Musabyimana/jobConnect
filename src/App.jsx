@@ -17,13 +17,16 @@ const SEED_USERS = [];
 const INITIAL_TYPES = [
   'ALL',
   'JOB',
+  'COURSE',
   'FELLOWSHIP',
   'APPRENTICESHIP',
   'TRAINING',
   'SCHOLARSHIP',
   'INTERNSHIP',
-  'ENTREPRENEURSHIP'
+  'ENTREPRENEURSHIP',
+  'EVENT'
 ];
+const ADD_NEW_OPTION = '__ADD_NEW__';
 
 const LOCATIONS = [
   'ALL',
@@ -72,6 +75,34 @@ const SKILL_TERMS = [
   'Troubleshooting', 'Cybersecurity', 'Network Security', 'Cloud Computing', 'AWS',
   'Communication', 'Customer Service', 'Research', 'Monitoring and Evaluation'
 ];
+
+function normalizeOptionLabel(value) {
+  return String(value || '').trim().replace(/\s+/g, ' ');
+}
+
+function uniqueOptions(values, defaults = []) {
+  const seen = new Set();
+  return [...defaults, ...(Array.isArray(values) ? values : [])].reduce((result, value) => {
+    const normalized = normalizeOptionLabel(value);
+    if (!normalized || normalized.toUpperCase() === 'ALL') return result;
+    const key = normalized.toLocaleLowerCase();
+    if (seen.has(key)) return result;
+    seen.add(key);
+    result.push(normalized);
+    return result;
+  }, ['ALL']);
+}
+
+function uniqueTypes(values) {
+  const seen = new Set();
+  return [...INITIAL_TYPES, ...(Array.isArray(values) ? values : [])].reduce((result, value) => {
+    const normalized = normalizeOptionLabel(value).toUpperCase();
+    if (!normalized || normalized === 'ALL' || seen.has(normalized)) return result;
+    seen.add(normalized);
+    result.push(normalized);
+    return result;
+  }, ['ALL']);
+}
 
 function getOpportunitySkills(job) {
   const skills = Array.isArray(job.requiredSkills) ? job.requiredSkills.filter(Boolean).slice() : [];
@@ -191,15 +222,21 @@ export default function App() {
   const [categories, setCategories] = useState(() => {
     try {
       const saved = localStorage.getItem('opportunityHub_categories');
-      if (saved) return JSON.parse(saved);
+      if (saved) return uniqueOptions(JSON.parse(saved), INITIAL_CATEGORIES);
     } catch (e) {
       // ignore
     }
-    return INITIAL_CATEGORIES;
+    return uniqueOptions([], INITIAL_CATEGORIES);
   });
 
   // Dynamic Opportunity Types
-  const [opportunityTypes, setOpportunityTypes] = useState(INITIAL_TYPES);
+  const [opportunityTypes, setOpportunityTypes] = useState(() => {
+    try {
+      return uniqueTypes(JSON.parse(localStorage.getItem('opportunityHub_types') || '[]'));
+    } catch (e) {
+      return uniqueTypes([]);
+    }
+  });
 
   // Registered Users Registry
   const [registeredUsers, setRegisteredUsers] = useState(() => {
@@ -291,8 +328,8 @@ export default function App() {
     try { return JSON.parse(localStorage.getItem('opportunityHub_cohortSchedules') || '[]'); } catch (e) { return []; }
   });
   const [workspaceMessage, setWorkspaceMessage] = useState('');
-  const [jobDraft, setJobDraft] = useState({ title: '', category: 'IT', skills: '', location: 'Kigali, Rwanda', url: '', minimumMatchThreshold: 0 });
-  const [learningDraft, setLearningDraft] = useState({ title: '', skills: '', url: '' });
+  const [jobDraft, setJobDraft] = useState({ title: '', category: 'IT', customCategory: '', opportunityType: 'JOB', customType: '', skills: '', location: 'Kigali, Rwanda', url: '', minimumMatchThreshold: 0 });
+  const [learningDraft, setLearningDraft] = useState({ title: '', skills: '', url: '', category: 'Learning', customCategory: '', opportunityType: 'COURSE', customType: '' });
   const [cohortDraft, setCohortDraft] = useState({ cohortName: '', eventName: '', eventDate: '', summarySchedule: 'WEEKLY', contactChannel: 'EMAIL' });
 
   // Search & Filters for Opportunities
@@ -368,22 +405,38 @@ export default function App() {
   };
 
   const saveCategories = (catsList) => {
-    setCategories(catsList);
+    const normalized = uniqueOptions(catsList, INITIAL_CATEGORIES);
+    setCategories(normalized);
     try {
-      localStorage.setItem('opportunityHub_categories', JSON.stringify(catsList));
+      localStorage.setItem('opportunityHub_categories', JSON.stringify(normalized));
     } catch (e) {
       // ignore
     }
   };
 
   const ensureCategoryExists = (catName) => {
-    if (!catName || catName.trim() === '') return;
-    const clean = catName.trim();
-    if (!categories.includes(clean)) {
-      const updated = [...categories, clean];
-      saveCategories(updated);
-      recordActivity("CATEGORY_REGISTERED", `New category registered: ${clean}`);
+    const clean = normalizeOptionLabel(catName);
+    if (!clean) return '';
+    const existing = categories.find(category => category.toLocaleLowerCase() === clean.toLocaleLowerCase());
+    if (existing) return existing;
+    saveCategories([...categories, clean]);
+    recordActivity("CATEGORY_REGISTERED", `New category registered: ${clean}`);
+    return clean;
+  };
+
+  const ensureOpportunityTypeExists = (typeName) => {
+    const clean = normalizeOptionLabel(typeName).toUpperCase();
+    if (!clean || clean === 'ALL') return '';
+    const existing = opportunityTypes.find(type => type.toUpperCase() === clean);
+    if (existing) return existing;
+    const updated = uniqueTypes([...opportunityTypes, clean]);
+    setOpportunityTypes(updated);
+    try {
+      localStorage.setItem('opportunityHub_types', JSON.stringify(updated));
+    } catch (e) {
+      // ignore
     }
+    return clean;
   };
 
   // Load public data on mount, when the browser regains focus, and after scraper updates.
@@ -393,9 +446,13 @@ export default function App() {
       const applyJobs = (list) => {
         const merged = [...communityJobs, ...list];
         setJobs([...new Map(merged.map(item => [item.id || item.title, item])).values()]);
-        merged.forEach(item => {
-          if (item.domainCategory) ensureCategoryExists(item.domainCategory);
-        });
+        saveCategories([...categories, ...merged.map(item => item.domainCategory)]);
+        const mergedTypes = uniqueTypes([
+          ...opportunityTypes,
+          ...merged.map(item => item.opportunityType || item.category)
+        ]);
+        setOpportunityTypes(mergedTypes);
+        try { localStorage.setItem('opportunityHub_types', JSON.stringify(mergedTypes)); } catch (e) { /* ignore */ }
       };
 
       let jobsResponse;
@@ -559,8 +616,8 @@ export default function App() {
     };
     handleSaveProfile({ ...currentUser, ...roleSpecific });
     setEditingListingId(null);
-    setJobDraft({ title: '', category: 'IT', skills: '', location: 'Kigali, Rwanda', url: '', minimumMatchThreshold: 0 });
-    setLearningDraft({ title: '', skills: '', url: '' });
+    setJobDraft({ title: '', category: 'IT', customCategory: '', opportunityType: 'JOB', customType: '', skills: '', location: 'Kigali, Rwanda', url: '', minimumMatchThreshold: 0 });
+    setLearningDraft({ title: '', skills: '', url: '', category: 'IT', customCategory: '', opportunityType: accountType === 'NGO_EVENT' ? 'EVENT' : 'COURSE', customType: '' });
     setActiveTab('workspace');
   };
 
@@ -577,15 +634,27 @@ export default function App() {
       setWorkspaceMessage('Add a role title before publishing.');
       return;
     }
+    const categoryInput = jobDraft.category === ADD_NEW_OPTION ? jobDraft.customCategory : jobDraft.category;
+    const typeInput = jobDraft.opportunityType === ADD_NEW_OPTION ? jobDraft.customType : jobDraft.opportunityType;
+    if (!normalizeOptionLabel(categoryInput)) {
+      setWorkspaceMessage('Choose an existing career category or enter a new one.');
+      return;
+    }
+    if (!normalizeOptionLabel(typeInput)) {
+      setWorkspaceMessage('Choose an opportunity type or enter a new one.');
+      return;
+    }
+    const domainCategory = ensureCategoryExists(categoryInput);
+    const opportunityType = ensureOpportunityTypeExists(typeInput);
     const listing = {
       ...communityJobs.find(job => job.id === editingListingId),
       id: `community-${Date.now()}`,
       title: jobDraft.title.trim(),
       organization: currentUser.organizationName || currentUser.name,
       createdByUserId: currentUser.id,
-      category: 'JOB',
-      opportunityType: 'JOB',
-      domainCategory: jobDraft.category,
+      category: opportunityType,
+      opportunityType,
+      domainCategory,
       requiredSkills: jobDraft.skills.split(',').map(skill => skill.trim()).filter(Boolean),
       location: jobDraft.location,
       applicationUrl: jobDraft.url.trim(),
@@ -608,7 +677,7 @@ export default function App() {
     }
     const wasEditing = Boolean(editingListingId);
     setEditingListingId(null);
-    setJobDraft({ title: '', category: 'IT', skills: '', location: 'Kigali, Rwanda', url: '', minimumMatchThreshold: 0 });
+    setJobDraft({ title: '', category: 'IT', customCategory: '', opportunityType: 'JOB', customType: '', skills: '', location: 'Kigali, Rwanda', url: '', minimumMatchThreshold: 0 });
     setWorkspaceMessage(wasEditing ? 'Your job post was updated.' : 'Your free job post is now visible in the opportunity catalog.');
     recordActivity(wasEditing ? 'COMMUNITY_JOB_UPDATED' : 'COMMUNITY_JOB_POSTED', `${wasEditing ? 'Updated' : 'Added'} hiring post: ${listing.title}`);
   };
@@ -650,20 +719,34 @@ export default function App() {
         : 'Add a course or learning pathway title.');
       return;
     }
+    const categoryInput = learningDraft.category === ADD_NEW_OPTION ? learningDraft.customCategory : learningDraft.category;
+    const typeInput = learningDraft.opportunityType === ADD_NEW_OPTION ? learningDraft.customType : learningDraft.opportunityType;
+    if (!normalizeOptionLabel(categoryInput)) {
+      setWorkspaceMessage('Choose an existing career category or enter a new one.');
+      return;
+    }
+    if (!normalizeOptionLabel(typeInput)) {
+      setWorkspaceMessage('Choose an opportunity type or enter a new one.');
+      return;
+    }
+    const domainCategory = ensureCategoryExists(categoryInput);
+    const opportunityType = ensureOpportunityTypeExists(typeInput);
     const resource = {
       ...communityJobs.find(job => job.id === editingListingId),
       id: `learning-${Date.now()}`,
       title: learningDraft.title.trim(),
       organization: currentUser.organizationName || currentUser.name,
       createdByUserId: currentUser.id,
-      category: currentUser.accountType === 'NGO_EVENT' ? 'EVENT' : 'TRAINING',
-      opportunityType: currentUser.accountType === 'NGO_EVENT' ? 'EVENT' : 'TRAINING',
-      domainCategory: currentUser.fieldOfStudy || 'Learning',
+      category: opportunityType,
+      opportunityType,
+      domainCategory,
       requiredSkills: learningDraft.skills.split(',').map(skill => skill.trim()).filter(Boolean),
       location: 'Remote (Worldwide)',
       applicationUrl: learningDraft.url.trim(),
       status: 'LIVE',
-      sourceName: 'Community learning resource',
+      sourceName: currentUser.accountType === 'NGO_EVENT'
+        ? 'Community event listing'
+        : 'Community learning resource',
       postedDate: new Date().toLocaleDateString()
     };
     const wasEditing = Boolean(editingListingId);
@@ -677,17 +760,21 @@ export default function App() {
     setCommunityJobs(updated);
     try { localStorage.setItem('opportunityHub_communityJobs', JSON.stringify(updated)); } catch (error) { /* ignore */ }
     setEditingListingId(null);
-    setLearningDraft({ title: '', skills: '', url: '' });
+    setLearningDraft({ title: '', skills: '', url: '', category: 'IT', customCategory: '', opportunityType: 'COURSE', customType: '' });
     setWorkspaceMessage(wasEditing ? 'Your learning opportunity was updated.' : 'Your learning opportunity is now listed in the public catalog.');
     recordActivity(wasEditing ? 'LEARNING_RESOURCE_UPDATED' : 'LEARNING_RESOURCE_POSTED', `${wasEditing ? 'Updated' : 'Added'} learning opportunity: ${resource.title}`);
   };
 
   const editCommunityListing = (listing) => {
     setEditingListingId(listing.id);
-    if (listing.opportunityType === 'JOB') {
+    if (listing.sourceName === 'Community hiring post'
+        || (!listing.sourceName && listing.opportunityType === 'JOB')) {
       setJobDraft({
         title: listing.title || '',
         category: listing.domainCategory || 'IT',
+        customCategory: '',
+        opportunityType: listing.opportunityType || listing.category || 'JOB',
+        customType: '',
         skills: (listing.requiredSkills || []).join(', '),
         location: listing.location || 'Kigali, Rwanda',
         url: listing.applicationUrl || '',
@@ -697,7 +784,11 @@ export default function App() {
       setLearningDraft({
         title: listing.title || '',
         skills: (listing.requiredSkills || []).join(', '),
-        url: listing.applicationUrl || ''
+        url: listing.applicationUrl || '',
+        category: listing.domainCategory || 'IT',
+        customCategory: '',
+        opportunityType: listing.opportunityType || listing.category || 'COURSE',
+        customType: ''
       });
     }
     setWorkspaceMessage('');
@@ -1571,6 +1662,7 @@ export default function App() {
                 <div>
                   <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Category</label>
                   <select
+                    aria-label="Opportunity category filter"
                     value={selectedCategory}
                     onChange={(e) => setSelectedCategory(e.target.value)}
                     className={`w-full text-xs p-2.5 rounded-lg border focus:outline-none focus:ring-2 focus:ring-blue-500 ${
@@ -1588,6 +1680,7 @@ export default function App() {
                 <div>
                   <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Opportunity Format</label>
                   <select
+                    aria-label="Opportunity format filter"
                     value={selectedType}
                     onChange={(e) => setSelectedType(e.target.value)}
                     className={`w-full text-xs p-2.5 rounded-lg border focus:outline-none focus:ring-2 focus:ring-blue-500 ${
@@ -2541,7 +2634,7 @@ export default function App() {
                 <h2>Post a role for free</h2>
                 <form className="hub-form" onSubmit={saveCommunityJob}>
                   <label>Role title<input required value={jobDraft.title} onChange={(e) => setJobDraft({ ...jobDraft, title: e.target.value })} /></label>
-                  <label>Category<input value={jobDraft.category} onChange={(e) => setJobDraft({ ...jobDraft, category: e.target.value })} /></label>
+                  <ListingClassificationFields categories={categories} types={opportunityTypes} draft={jobDraft} setDraft={setJobDraft} />
                   <label>Required skills, comma separated<input value={jobDraft.skills} onChange={(e) => setJobDraft({ ...jobDraft, skills: e.target.value })} /></label>
                   <label>Location<input value={jobDraft.location} onChange={(e) => setJobDraft({ ...jobDraft, location: e.target.value })} /></label>
                   <label>Application link<input type="url" value={jobDraft.url} onChange={(e) => setJobDraft({ ...jobDraft, url: e.target.value })} placeholder="https://" /></label>
@@ -2556,12 +2649,13 @@ export default function App() {
                   <button type="submit" className="hub-primary">{editingListingId ? 'Save job changes' : 'Publish free job post'}</button>
                   {editingListingId && <button type="button" className="hub-secondary" onClick={() => {
                     setEditingListingId(null);
-                    setJobDraft({ title: '', category: 'IT', skills: '', location: 'Kigali, Rwanda', url: '', minimumMatchThreshold: 0 });
+                    setJobDraft({ title: '', category: 'IT', customCategory: '', opportunityType: 'JOB', customType: '', skills: '', location: 'Kigali, Rwanda', url: '', minimumMatchThreshold: 0 });
                   }}>Cancel editing</button>}
                 </form>
                 <p className="hub-muted"><span className="paid-feature-badge">Paid feature</span> A positive minimum match blocks below-threshold applicants. Testing access is open while payment enforcement is disabled.</p>
                 <h3 className="hub-subheading">Your published roles</h3>
-                <div className="hub-grid">{myCommunityListings.filter(job => job.opportunityType === 'JOB').map(job => (
+                <div className="hub-grid">{myCommunityListings.filter(job => job.sourceName === 'Community hiring post'
+                  || (!job.sourceName && job.opportunityType === 'JOB')).map(job => (
                   <article className="hub-card" key={job.id}>
                     <h3>{job.title}</h3>
                     <p>{job.organization} · {job.location || 'Location not specified'} · {Number(job.minimumMatchThreshold) > 0 ? `${job.minimumMatchThreshold}% minimum match` : 'Open applications'}</p>
@@ -2581,16 +2675,17 @@ export default function App() {
                 <h2>{dashboardAccountType === 'PRIVATE_TUTOR' ? 'Post a lesson or tutorial' : dashboardAccountType === 'SCHOOL' ? 'Publish an academic or technical program' : dashboardAccountType === 'TRAINING_CENTER' ? 'Publish a training intake or cohort' : 'List a course or learning pathway'}</h2>
                 <form className="hub-form" onSubmit={publishLearningResource}>
                   <label>{dashboardAccountType === 'PRIVATE_TUTOR' ? 'Lesson title' : dashboardAccountType === 'SCHOOL' ? 'Program title' : 'Course or intake title'}<input required value={learningDraft.title} onChange={(e) => setLearningDraft({ ...learningDraft, title: e.target.value })} /></label>
+                  <ListingClassificationFields categories={categories} types={opportunityTypes} draft={learningDraft} setDraft={setLearningDraft} />
                   <label>Skills taught, comma separated<input required value={learningDraft.skills} onChange={(e) => setLearningDraft({ ...learningDraft, skills: e.target.value })} /></label>
                   <label>Enrollment link<input type="url" value={learningDraft.url} onChange={(e) => setLearningDraft({ ...learningDraft, url: e.target.value })} placeholder="https://" /></label>
                   <button type="submit" className="hub-primary">{editingListingId ? 'Save listing changes' : 'List learning opportunity'}</button>
                   {editingListingId && <button type="button" className="hub-secondary" onClick={() => {
                     setEditingListingId(null);
-                    setLearningDraft({ title: '', skills: '', url: '' });
+                    setLearningDraft({ title: '', skills: '', url: '', category: 'IT', customCategory: '', opportunityType: 'COURSE', customType: '' });
                   }}>Cancel editing</button>}
                 </form>
                 <h3 className="hub-subheading">Your learning listings</h3>
-                <div className="hub-grid">{myCommunityListings.filter(job => job.opportunityType === 'TRAINING').map(job => (
+                <div className="hub-grid">{myCommunityListings.filter(job => job.sourceName === 'Community learning resource').map(job => (
                   <article className="hub-card" key={job.id}>
                     <h3>{job.title}</h3><p>{(job.requiredSkills || []).join(', ')}</p>
                     <button type="button" className="hub-secondary" onClick={() => editCommunityListing(job)}>Review / edit listing</button>
@@ -2645,16 +2740,17 @@ export default function App() {
                 <h2>Publish a public program announcement</h2>
                 <form className="hub-form" onSubmit={publishLearningResource}>
                   <label>Program or event title<input required value={learningDraft.title} onChange={(e) => setLearningDraft({ ...learningDraft, title: e.target.value })} /></label>
+                  <ListingClassificationFields categories={categories} types={opportunityTypes} draft={learningDraft} setDraft={setLearningDraft} />
                   <label>Participant skills or focus<input value={learningDraft.skills} onChange={(e) => setLearningDraft({ ...learningDraft, skills: e.target.value })} /></label>
                   <label>Program information link<input type="url" value={learningDraft.url} onChange={(e) => setLearningDraft({ ...learningDraft, url: e.target.value })} placeholder="https://" /></label>
                   <button type="submit" className="hub-primary">{editingListingId ? 'Save program changes' : 'Publish program listing'}</button>
                   {editingListingId && <button type="button" className="hub-secondary" onClick={() => {
                     setEditingListingId(null);
-                    setLearningDraft({ title: '', skills: '', url: '' });
+                    setLearningDraft({ title: '', skills: '', url: '', category: 'IT', customCategory: '', opportunityType: 'EVENT', customType: '' });
                   }}>Cancel editing</button>}
                 </form>
                 <h3 className="hub-subheading">Your published programs and events</h3>
-                <div className="hub-grid">{myCommunityListings.filter(item => item.opportunityType === 'EVENT').map(item => (
+                <div className="hub-grid">{myCommunityListings.filter(item => item.sourceName === 'Community event listing').map(item => (
                   <article className="hub-card" key={item.id}>
                     <h3>{item.title}</h3><p>{(item.requiredSkills || []).join(', ') || 'Program / event information'}</p>
                     <button type="button" className="hub-secondary" onClick={() => editCommunityListing(item)}>Review / edit listing</button>
@@ -3108,6 +3204,58 @@ export default function App() {
         </div>
       </footer>
     </div>
+  );
+}
+
+function ListingClassificationFields({ categories, types, draft, setDraft }) {
+  const categoryOptions = uniqueOptions(categories, INITIAL_CATEGORIES).filter(category => category !== 'ALL');
+  const typeOptions = uniqueTypes(types).filter(type => type !== 'ALL');
+
+  return (
+    <>
+      <label>Opportunity type
+        <select
+          required
+          value={draft.opportunityType || ''}
+          onChange={event => setDraft({ ...draft, opportunityType: event.target.value, customType: '' })}
+        >
+          {typeOptions.map(type => <option key={type} value={type}>{type}</option>)}
+          <option value={ADD_NEW_OPTION}>Add a new opportunity type...</option>
+        </select>
+      </label>
+      {draft.opportunityType === ADD_NEW_OPTION && (
+        <label>New opportunity type
+          <input
+            required
+            value={draft.customType || ''}
+            onChange={event => setDraft({ ...draft, customType: event.target.value })}
+            placeholder="Enter a type not listed"
+            maxLength={40}
+          />
+        </label>
+      )}
+      <label>Career category
+        <select
+          required
+          value={draft.category || ''}
+          onChange={event => setDraft({ ...draft, category: event.target.value, customCategory: '' })}
+        >
+          {categoryOptions.map(category => <option key={category} value={category}>{category}</option>)}
+          <option value={ADD_NEW_OPTION}>Add a new career category...</option>
+        </select>
+      </label>
+      {draft.category === ADD_NEW_OPTION && (
+        <label>New career category
+          <input
+            required
+            value={draft.customCategory || ''}
+            onChange={event => setDraft({ ...draft, customCategory: event.target.value })}
+            placeholder="Enter a category not listed"
+            maxLength={60}
+          />
+        </label>
+      )}
+    </>
   );
 }
 
